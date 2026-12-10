@@ -38,6 +38,7 @@ use Rayetun\MarkGuard\Integration\Adapters\WooCommerceAdapter;
 use Rayetun\MarkGuard\Integration\PersonalizedFileService;
 use Rayetun\MarkGuard\Integration\WatermarkSettings;
 use Rayetun\MarkGuard\Media\MediaActions;
+use Rayetun\MarkGuard\Media\OriginalBackup;
 use Rayetun\MarkGuard\Media\UploadProtector;
 use Rayetun\MarkGuard\Storage\Backends\LocalBackend;
 use Rayetun\MarkGuard\Storage\Contracts\StorageBackend;
@@ -157,8 +158,27 @@ final class Plugin {
 		$this->register_gallery();
 		$this->register_gc_cron();
 		$this->register_admin();
+		$this->version_block_assets();
 
 		$this->booted = true;
+	}
+
+	/**
+	 * Version our blocks' stylesheets with the plugin version. WordPress uses
+	 * block.json's own "version" in the asset URL; if that never changes,
+	 * browsers and page caches keep serving the old block CSS after an update.
+	 * Only our own blocks are touched.
+	 */
+	private function version_block_assets(): void {
+		add_filter(
+			'block_type_metadata',
+			static function ( array $metadata ): array {
+				if ( ! empty( $metadata['file'] ) && str_starts_with( wp_normalize_path( (string) $metadata['file'] ), wp_normalize_path( MARKGUARD_DIR ) ) ) {
+					$metadata['version'] = MARKGUARD_VERSION;
+				}
+				return $metadata;
+			}
+		);
 	}
 
 	private function register_media(): void {
@@ -167,6 +187,17 @@ final class Plugin {
 		// admin list screens, and the admin-post handlers must be available on
 		// admin-post.php requests (where is_admin() is not reliably true).
 		( new MediaActions() )->register();
+
+		// The clean original of a watermarked upload goes with its attachment.
+		add_action(
+			'delete_attachment',
+			static function ( int $attachment_id ): void {
+				( new OriginalBackup() )->delete( $attachment_id );
+			}
+		);
+		// Backups made by 1.0.x were named after the attachment ID; give them
+		// random names once, so they cannot be guessed.
+		add_action( 'admin_init', [ OriginalBackup::class, 'rename_legacy_backups' ] );
 	}
 
 	private function register_admin(): void {

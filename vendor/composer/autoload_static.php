@@ -85,6 +85,7 @@ class ComposerStaticInita2357b83fd8bcf8fcc2b12d8f7ee6536
         'Rayetun\\MarkGuard\\Integration\\WatermarkSettings' => __DIR__ . '/../..' . '/src/Integration/WatermarkSettings.php',
         'Rayetun\\MarkGuard\\Media\\CleanCopyService' => __DIR__ . '/../..' . '/src/Media/CleanCopyService.php',
         'Rayetun\\MarkGuard\\Media\\MediaActions' => __DIR__ . '/../..' . '/src/Media/MediaActions.php',
+        'Rayetun\\MarkGuard\\Media\\OriginalBackup' => __DIR__ . '/../..' . '/src/Media/OriginalBackup.php',
         'Rayetun\\MarkGuard\\Media\\UploadProtector' => __DIR__ . '/../..' . '/src/Media/UploadProtector.php',
         'Rayetun\\MarkGuard\\Plugin' => __DIR__ . '/../..' . '/src/Plugin.php',
         'Rayetun\\MarkGuard\\Storage\\Backends\\LocalBackend' => __DIR__ . '/../..' . '/src/Storage/Backends/LocalBackend.php',

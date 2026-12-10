@@ -62,6 +62,7 @@ return array(
     'Rayetun\\MarkGuard\\Integration\\WatermarkSettings' => $baseDir . '/src/Integration/WatermarkSettings.php',
     'Rayetun\\MarkGuard\\Media\\CleanCopyService' => $baseDir . '/src/Media/CleanCopyService.php',
     'Rayetun\\MarkGuard\\Media\\MediaActions' => $baseDir . '/src/Media/MediaActions.php',
+    'Rayetun\\MarkGuard\\Media\\OriginalBackup' => $baseDir . '/src/Media/OriginalBackup.php',
     'Rayetun\\MarkGuard\\Media\\UploadProtector' => $baseDir . '/src/Media/UploadProtector.php',
     'Rayetun\\MarkGuard\\Plugin' => $baseDir . '/src/Plugin.php',
     'Rayetun\\MarkGuard\\Storage\\Backends\\LocalBackend' => $baseDir . '/src/Storage/Backends/LocalBackend.php',

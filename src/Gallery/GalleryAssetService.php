@@ -21,7 +21,7 @@ declare( strict_types=1 );
 namespace Rayetun\MarkGuard\Gallery;
 
 use Rayetun\MarkGuard\Media\CleanCopyService;
-use Rayetun\MarkGuard\Media\UploadProtector;
+use Rayetun\MarkGuard\Media\OriginalBackup;
 use Rayetun\MarkGuard\Plugin;
 use Rayetun\MarkGuard\Support\Filesystem;
 use Rayetun\MarkGuard\Watermark\Context;
@@ -118,12 +118,9 @@ final class GalleryAssetService {
 	 * file itself.
 	 */
 	private function clean_source( int $attachment_id ): ?string {
-		$backup_dir = UploadProtector::backups_dir();
-		foreach ( [ 'jpg', 'jpeg', 'png', 'webp', 'gif' ] as $e ) {
-			$path = trailingslashit( $backup_dir ) . $attachment_id . '.' . $e;
-			if ( is_readable( $path ) ) {
-				return $path;
-			}
+		$backup = ( new OriginalBackup() )->path( $attachment_id );
+		if ( null !== $backup ) {
+			return $backup;
 		}
 		$file = get_attached_file( $attachment_id );
 		return ( is_string( $file ) && is_readable( $file ) ) ? $file : null;
@@ -145,7 +142,8 @@ final class GalleryAssetService {
 	}
 
 	private function preview_signature( int $preset_id, int $preview_max ): string {
-		$preset = $preset_id > 0 ? ( new PresetRepository() )->find( $preset_id ) : ( new PresetRepository() )->default_upload_preset();
+		$repo   = new PresetRepository();
+		$preset = ( $preset_id > 0 ? $repo->find( $preset_id ) : null ) ?? $repo->effective_default();
 		$config = null !== $preset ? $preset->config : [];
 		return substr( md5( (string) wp_json_encode( [ $preset_id, $config, $preview_max ] ) ), 0, 10 );
 	}
@@ -168,7 +166,8 @@ final class GalleryAssetService {
 		if ( ! $this->make_resized( $source, $dest, $max ) ) {
 			return false;
 		}
-		$preset = $preset_id > 0 ? ( new PresetRepository() )->find( $preset_id ) : ( new PresetRepository() )->default_upload_preset();
+		$repo   = new PresetRepository();
+		$preset = ( $preset_id > 0 ? $repo->find( $preset_id ) : null ) ?? $repo->effective_default();
 		$engine = Plugin::instance()->watermark_registry()->resolve_for_mime( $mime );
 		if ( null === $preset || null === $engine ) {
 			Filesystem::delete( $dest );

@@ -1,11 +1,12 @@
 <?php
 /**
  * Media Library integration: a "Protected" status column and per-item
- * Protect / Unprotect actions.
+ * Protect / Unprotect / Restore original actions.
  *
  * Protect moves the file into protected storage; Unprotect moves it back to its
- * original library location. Both are guarded by capability + nonce and run via
- * admin-post (no JavaScript required).
+ * original library location. Restore original puts back the clean copy of an
+ * upload that was watermarked on upload. All are guarded by capability + nonce
+ * and run via admin-post (no JavaScript required).
  *
  * @package Rayetun\MarkGuard
  */
@@ -25,13 +26,124 @@ final class MediaActions {
 
 	private const PROTECT_ACTION   = 'markguard_protect_attachment';
 	private const UNPROTECT_ACTION = 'markguard_unprotect_attachment';
+	private const RESTORE_ACTION   = 'markguard_restore_original';
+	private const NOTICE_ARG       = 'markguard_restored';
 
 	public function register(): void {
 		add_filter( 'media_row_actions', [ $this, 'row_actions' ], 10, 2 );
 		add_filter( 'manage_media_columns', [ $this, 'add_column' ] );
 		add_action( 'manage_media_custom_column', [ $this, 'render_column' ], 10, 2 );
+		add_filter( 'attachment_fields_to_edit', [ $this, 'attachment_fields' ], 10, 2 );
 		add_action( 'admin_post_' . self::PROTECT_ACTION, [ $this, 'handle_protect' ] );
 		add_action( 'admin_post_' . self::UNPROTECT_ACTION, [ $this, 'handle_unprotect' ] );
+		add_action( 'admin_post_' . self::RESTORE_ACTION, [ $this, 'handle_restore' ] );
+		add_action( 'admin_notices', [ $this, 'restore_notice' ] );
+	}
+
+	/** The "Protect" or "Unprotect" link for an attachment. */
+	private function protect_link( int $attachment_id, bool $protected ): string {
+		return sprintf(
+			'<a href="%1$s">%2$s</a>',
+			esc_url( $this->action_url( $protected ? self::UNPROTECT_ACTION : self::PROTECT_ACTION, $attachment_id ) ),
+			$protected
+				? esc_html__( 'Unprotect', 'rayetun-media-protection' )
+				: esc_html__( 'Protect with Media Protection', 'rayetun-media-protection' )
+		);
+	}
+
+	/** The "Restore original" link, or '' when there is nothing to restore. */
+	private function restore_link( int $attachment_id ): string {
+		if ( ! current_user_can( Capabilities::MANAGE ) || ! ( new OriginalBackup() )->exists( $attachment_id ) ) {
+			return '';
+		}
+		return sprintf(
+			'<a href="%1$s">%2$s</a>',
+			esc_url( $this->action_url( self::RESTORE_ACTION, $attachment_id ) ),
+			esc_html__( 'Restore original', 'rayetun-media-protection' )
+		);
+	}
+
+	/**
+	 * Protect / Unprotect, and Restore original for watermarked uploads, in
+	 * the attachment details (grid view and the edit screen). Row actions only
+	 * appear in list view.
+	 *
+	 * @param array<string, mixed> $fields
+	 * @param \WP_Post             $post
+	 * @return array<string, mixed>
+	 */
+	public function attachment_fields( array $fields, $post ): array {
+		if ( ! current_user_can( Capabilities::MANAGE ) ) {
+			return $fields;
+		}
+		$id        = (int) $post->ID;
+		$protected = null !== Plugin::instance()->protected_file_repository()->find_by_attachment( $id );
+
+		$fields['markguard_protection'] = [
+			'label' => __( 'Protection', 'rayetun-media-protection' ),
+			'input' => 'html',
+			'html'  => '<p style="margin-top:6px">'
+				. ( $protected
+					? esc_html__( 'Protected. Only sent through a checked download link.', 'rayetun-media-protection' )
+					: esc_html__( 'Not protected. Anyone with the file link can open it.', 'rayetun-media-protection' ) )
+				. '</p><p>' . $this->protect_link( $id, $protected ) . '</p>',
+		];
+
+		$link = $this->restore_link( $id );
+		if ( '' === $link ) {
+			return $fields;
+		}
+		$fields['markguard_original'] = [
+			'label' => __( 'Watermark', 'rayetun-media-protection' ),
+			'input' => 'html',
+			'html'  => '<p style="margin-top:6px">' . esc_html__( 'Watermarked on upload. The original is kept in private storage.', 'rayetun-media-protection' ) . '</p><p>' . $link . '</p>',
+		];
+		return $fields;
+	}
+
+	public function handle_restore(): void {
+		$attachment_id = $this->validate_request( self::RESTORE_ACTION );
+
+		// First visit: ask. The "yes" link carries the same nonce plus confirm=1.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checked in validate_request().
+		if ( empty( $_GET['confirm'] ) ) {
+			$referer = wp_get_referer();
+			$back    = $referer ? $referer : admin_url( 'upload.php' );
+			$yes     = add_query_arg( 'confirm', '1', $this->action_url( self::RESTORE_ACTION, $attachment_id ) );
+			$yes     = add_query_arg( '_wp_http_referer', rawurlencode( $back ), $yes );
+			wp_die(
+				'<h1>' . esc_html__( 'Restore the original?', 'rayetun-media-protection' ) . '</h1>'
+				. '<p>' . sprintf(
+					/* translators: %s: file name */
+					esc_html__( '“%s” goes back to how it was uploaded, without the watermark. Its image sizes are rebuilt from the original. This cannot be undone.', 'rayetun-media-protection' ),
+					esc_html( get_the_title( $attachment_id ) )
+				) . '</p>'
+				. '<p><a class="button button-primary" href="' . esc_url( $yes ) . '">' . esc_html__( 'Yes, restore the original', 'rayetun-media-protection' ) . '</a> '
+				. '<a class="button" href="' . esc_url( $back ) . '">' . esc_html__( 'Cancel', 'rayetun-media-protection' ) . '</a></p>',
+				esc_html__( 'Restore the original?', 'rayetun-media-protection' ),
+				[ 'response' => 200 ]
+			);
+		}
+
+		$ok = ( new OriginalBackup() )->restore( $attachment_id );
+		$this->redirect_back( [ self::NOTICE_ARG => $ok ? '1' : '0' ] );
+	}
+
+	public function restore_notice(): void {
+		// Read-only display flag set by our own redirect; the action itself was nonce-checked.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( ! isset( $_GET[ self::NOTICE_ARG ] ) || ! current_user_can( Capabilities::MANAGE ) ) {
+			return;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$ok = '1' === sanitize_key( wp_unslash( $_GET[ self::NOTICE_ARG ] ) );
+		printf(
+			'<div class="notice %1$s is-dismissible"><p>%2$s</p></div>',
+			$ok ? 'notice-success' : 'notice-error',
+			$ok
+				? esc_html__( 'The original is back, without the watermark.', 'rayetun-media-protection' )
+				: esc_html__( 'The original could not be restored. It may have been removed, or the uploads folder is not writable.', 'rayetun-media-protection' )
+		);
 	}
 
 	/**
@@ -46,18 +158,10 @@ final class MediaActions {
 		$repo      = Plugin::instance()->protected_file_repository();
 		$protected = null !== $repo->find_by_attachment( (int) $post->ID );
 
-		if ( $protected ) {
-			$actions['markguard_unprotect'] = sprintf(
-				'<a href="%s">%s</a>',
-				esc_url( $this->action_url( self::UNPROTECT_ACTION, (int) $post->ID ) ),
-				esc_html__( 'Unprotect', 'rayetun-media-protection' )
-			);
-		} else {
-			$actions['markguard_protect'] = sprintf(
-				'<a href="%s">%s</a>',
-				esc_url( $this->action_url( self::PROTECT_ACTION, (int) $post->ID ) ),
-				esc_html__( 'Protect with RayEtun Media Protection', 'rayetun-media-protection' )
-			);
+		$actions[ $protected ? 'markguard_unprotect' : 'markguard_protect' ] = $this->protect_link( (int) $post->ID, $protected );
+		$restore = $this->restore_link( (int) $post->ID );
+		if ( '' !== $restore ) {
+			$actions['markguard_restore'] = $restore;
 		}
 		return $actions;
 	}
@@ -148,9 +252,11 @@ final class MediaActions {
 		);
 	}
 
-	private function redirect_back(): void {
+	/** @param array<string, string> $args Query args to add (e.g. a notice flag). */
+	private function redirect_back( array $args = [] ): void {
 		$referer = wp_get_referer();
-		wp_safe_redirect( $referer ? $referer : admin_url( 'upload.php' ) );
+		$url     = remove_query_arg( self::NOTICE_ARG, $referer ? $referer : admin_url( 'upload.php' ) );
+		wp_safe_redirect( [] === $args ? $url : add_query_arg( $args, $url ) );
 		exit;
 	}
 }

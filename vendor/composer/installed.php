@@ -1,9 +1,9 @@
 <?php return array(
     'root' => array(
         'name' => 'rayetun/markguard',
-        'pretty_version' => '1.0.0',
-        'version' => '1.0.0.0',
-        'reference' => '5c7cda899e710aaaeb16f3402c023f0f0fa3247e',
+        'pretty_version' => '1.1.0',
+        'version' => '1.1.0.0',
+        'reference' => 'bd7b6f84a1dd229e1e30912740f9e728abab29c3',
         'type' => 'wordpress-plugin',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -11,9 +11,9 @@
     ),
     'versions' => array(
         'rayetun/markguard' => array(
-            'pretty_version' => '1.0.0',
-            'version' => '1.0.0.0',
-            'reference' => '5c7cda899e710aaaeb16f3402c023f0f0fa3247e',
+            'pretty_version' => '1.1.0',
+            'version' => '1.1.0.0',
+            'reference' => 'bd7b6f84a1dd229e1e30912740f9e728abab29c3',
             'type' => 'wordpress-plugin',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),
