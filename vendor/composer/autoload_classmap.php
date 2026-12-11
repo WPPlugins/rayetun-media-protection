@@ -67,6 +67,7 @@ return array(
     'Rayetun\\MarkGuard\\Plugin' => $baseDir . '/src/Plugin.php',
     'Rayetun\\MarkGuard\\Storage\\Backends\\LocalBackend' => $baseDir . '/src/Storage/Backends/LocalBackend.php',
     'Rayetun\\MarkGuard\\Storage\\Contracts\\StorageBackend' => $baseDir . '/src/Storage/Contracts/StorageBackend.php',
+    'Rayetun\\MarkGuard\\Storage\\FolderExposureCheck' => $baseDir . '/src/Storage/FolderExposureCheck.php',
     'Rayetun\\MarkGuard\\Storage\\Handler' => $baseDir . '/src/Storage/Handler.php',
     'Rayetun\\MarkGuard\\Storage\\ProtectedFile' => $baseDir . '/src/Storage/ProtectedFile.php',
     'Rayetun\\MarkGuard\\Storage\\ProtectedFileRepository' => $baseDir . '/src/Storage/ProtectedFileRepository.php',

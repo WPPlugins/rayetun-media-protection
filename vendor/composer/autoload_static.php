@@ -90,6 +90,7 @@ class ComposerStaticInita2357b83fd8bcf8fcc2b12d8f7ee6536
         'Rayetun\\MarkGuard\\Plugin' => __DIR__ . '/../..' . '/src/Plugin.php',
         'Rayetun\\MarkGuard\\Storage\\Backends\\LocalBackend' => __DIR__ . '/../..' . '/src/Storage/Backends/LocalBackend.php',
         'Rayetun\\MarkGuard\\Storage\\Contracts\\StorageBackend' => __DIR__ . '/../..' . '/src/Storage/Contracts/StorageBackend.php',
+        'Rayetun\\MarkGuard\\Storage\\FolderExposureCheck' => __DIR__ . '/../..' . '/src/Storage/FolderExposureCheck.php',
         'Rayetun\\MarkGuard\\Storage\\Handler' => __DIR__ . '/../..' . '/src/Storage/Handler.php',
         'Rayetun\\MarkGuard\\Storage\\ProtectedFile' => __DIR__ . '/../..' . '/src/Storage/ProtectedFile.php',
         'Rayetun\\MarkGuard\\Storage\\ProtectedFileRepository' => __DIR__ . '/../..' . '/src/Storage/ProtectedFileRepository.php',
